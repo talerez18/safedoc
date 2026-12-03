@@ -464,6 +464,13 @@ body.lang-he .how-num{right:auto;left:30px}
 .disc-txt{flex:1}.disc-more{flex-basis:100%}.disc-more label{display:block;font-size:.8rem;font-weight:600;color:#0b7fa8;margin-bottom:.3rem}.disc-more textarea{width:100%;box-sizing:border-box}.disc-h{font-weight:700;color:#0b7fa8;margin-bottom:.25rem}.disc-s{font-size:.8rem;line-height:1.5;opacity:.85}
 .disc-in{display:flex;align-items:center;gap:.4rem;background:#fff;border:1px solid rgba(14,165,233,.3);border-radius:10px;padding:.35rem .7rem;flex-shrink:0}
 .disc-in span{font-weight:700;color:#0b7fa8}.disc-in input{width:3.6rem;border:0;outline:0;font-size:1.25rem;font-weight:700;text-align:center;background:none;padding:0;margin:0;box-shadow:none}
+/* Every option is visible with its own tick box (Tal, 1/12) */
+#medical_type[hidden]{display:none !important}
+.tick-list .chip{display:inline-flex;align-items:center;gap:7px;border-radius:10px !important}
+.tick-list .chip::before{content:"";flex:none;width:16px;height:16px;border:1.5px solid #8FA3B5;border-radius:4px;background:#fff center/11px 11px no-repeat}
+.tick-list.one .chip::before{border-radius:50%}
+.tick-list .chip.sel::before{border-color:#0369A1;background-color:#0369A1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")}
+.tick-list .chip.sel{color:#0369A1 !important}
 .yn-sub{padding-inline-start:1.1rem}.yn-sub .yn-label{font-weight:500;color:#4A5B72}.yn-row:has(.yn-long){flex-wrap:wrap}.yn-long{flex-direction:column;align-items:stretch;width:100%}.yn-long .chip{text-align:start}
 .yn-chips{flex:0 0 auto;display:flex;gap:.35rem}
 .yn-chips .chip{padding:.22rem .65rem;font-size:.72rem;margin:0}
@@ -1306,7 +1313,8 @@ body.lang-he .pt-fold::after{clip-path:polygon(0 0,0 100%,100% 100%)}
         <div class="fg">
           <label><span data-he="">סוג רפואי</span><span data-en="" data-key="medical_type_label">Medical type</span></label>
           <div class="fdesc">Select the primary type of your medical facility</div>
-          <select id="medical_type">
+          <div class="chips tick-list one" id="chips-medical" role="radiogroup"></div>
+          <select id="medical_type" hidden>
             <option value="">Select type...</option>
             <option>Hospital</option><option>Small Hospital</option><option>Clinic</option>
             <option>Private Doctor</option><option>Dentistry</option><option>Evacuations</option>
@@ -1317,7 +1325,7 @@ body.lang-he .pt-fold::after{clip-path:polygon(0 0,0 100%,100% 100%)}
         <div class="fg">
           <label><span data-he="">התמחות</span><span data-en="" data-key="spec_label">Specialization</span></label>
           <div class="fdesc">Select all medical services you provide</div>
-          <div class="chips" id="chips-spec">
+          <div class="chips tick-list" id="chips-spec">
             <div class="chip" onclick="toggleChip(this)" data-val="Family Doctor">Family Doctor</div>
             <div class="chip" onclick="toggleChip(this)" data-val="רפואת ילדים">Pediatrics</div>
             <div class="chip" onclick="toggleChip(this)" data-val="ENT">ENT</div>
@@ -1345,7 +1353,7 @@ body.lang-he .pt-fold::after{clip-path:polygon(0 0,0 100%,100% 100%)}
           </div>
           <div class="fg" style="margin:0">
             <label><span data-he="">ימי פעילות</span><span data-en="" data-key="days_label">Active days</span></label>
-            <div class="chips" id="chips-days" style="flex-wrap:wrap;gap:.35rem">
+            <div class="chips tick-list" id="chips-days" style="flex-wrap:wrap;gap:.35rem">
               <div class="chip" onclick="toggleChip(this)" data-val="א">Sun</div>
               <div class="chip" onclick="toggleChip(this)" data-val="ב">Mon</div>
               <div class="chip" onclick="toggleChip(this)" data-val="ג">Tue</div>
@@ -1475,7 +1483,7 @@ body.lang-he .pt-fold::after{clip-path:polygon(0 0,0 100%,100% 100%)}
         </div>
         <div class="fg">
           <label><span data-he="">שפות</span><span data-en="" data-key="languages_label">Languages spoken</span></label>
-          <div class="chips" id="chips-lang">
+          <div class="chips tick-list" id="chips-lang">
             <div class="chip" onclick="toggleChip(this)" data-val="English">English</div>
             <div class="chip" onclick="toggleChip(this)" data-val="Hebrew">Hebrew</div>
             <div class="chip" onclick="toggleChip(this)" data-val="Spanish">Spanish</div>
@@ -2766,6 +2774,7 @@ function applyDraft(state) {
     var el = document.getElementById(id);
     if (el && state[id]) el.value = state[id];
   });
+  renderMedicalType();
   if (state.country) {
     var hidden = document.getElementById('country');
     var inp = document.getElementById('country-input');
@@ -3065,6 +3074,30 @@ async function loadDynamicOptions() {
     applyDynamicOptions(data);
   } catch(e) { /* fail silently — static fallback remains */ }
 }
+
+// "Medical type": all options are shown as tick boxes. The hidden <select> stays the value (one choice, like the Airtable column),
+// so sending, the saved draft and the translations work as before.
+function renderMedicalType() {
+  var sel = document.getElementById('medical_type'), box = document.getElementById('chips-medical');
+  if (!sel || !box) return;
+  clear(box);
+  Array.prototype.forEach.call(sel.options, function(o) {
+    if (!o.value) return;
+    var c = document.createElement('div');
+    c.className = 'chip' + (sel.value === o.value ? ' sel' : '');
+    c.setAttribute('data-val', o.value);
+    c.setAttribute('data-ot', o.getAttribute('data-ot') || o.textContent.trim());
+    c.textContent = o.textContent;
+    c.onclick = function() { sel.value = sel.value === o.value ? '' : o.value; renderMedicalType(); };
+    box.appendChild(c);
+  });
+}
+(function() {
+  var sel = document.getElementById('medical_type');
+  if (!sel) return;
+  renderMedicalType();
+  if (window.MutationObserver) new MutationObserver(renderMedicalType).observe(sel, {childList: true, subtree: true, characterData: true});
+})();
 
 function makeChip(val, onclickAttr) {
   var c = document.createElement('div');
